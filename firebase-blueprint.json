@@ -1,0 +1,264 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Authenticated platform user profile with RBAC role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": {
+          "type": "string",
+          "enum": ["Super Administrator", "Organisation Administrator", "Developer", "Data Analyst", "Agent Operator", "Read-only User"]
+        },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "workspaceId", "createdAt", "updatedAt"]
+    },
+    "AgentConfig": {
+      "title": "Agent Configuration",
+      "description": "Persistent AI agent definition including tools, budget, and approval policy.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 600 },
+        "systemInstructions": { "type": "string", "maxLength": 8000 },
+        "modelId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["active", "inactive", "archived"] },
+        "maxIterations": { "type": "integer" },
+        "maxExecutionSeconds": { "type": "integer" },
+        "tokenBudget": { "type": "integer" },
+        "requiresApprovalForHighRisk": { "type": "boolean" },
+        "version": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "workspaceId", "name", "category", "modelId", "status", "version", "createdAt", "updatedAt"]
+    },
+    "ServerNode": {
+      "title": "Managed Server Node",
+      "description": "Registered Linux or Windows execution worker host.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "os": { "type": "string", "enum": ["linux", "windows"] },
+        "osVersion": { "type": "string", "maxLength": 100 },
+        "host": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "sshPort": { "type": "integer" },
+        "ramTotalMb": { "type": "integer" },
+        "status": { "type": "string", "enum": ["healthy", "degraded", "offline", "pending_probe"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "workspaceId", "name", "os", "host", "sshPort", "ramTotalMb", "status", "createdAt", "updatedAt"]
+    },
+    "ExecutionJob": {
+      "title": "Execution Job",
+      "description": "Sandboxed task execution record dispatched through the security gateway.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "agentId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serverId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "commandSummary": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "riskLevel": { "type": "string", "enum": ["low", "medium", "high", "blocked"] },
+        "status": { "type": "string", "enum": ["queued", "waiting_for_approval", "running", "completed", "failed", "cancelled", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "agentId", "serverId", "commandSummary", "riskLevel", "status", "createdAt", "updatedAt"]
+    },
+    "ApprovalRequest": {
+      "title": "Approval Request",
+      "description": "Human-in-the-loop governance interrupt for privileged or sensitive operations.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobId": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "riskLevel": { "type": "string", "enum": ["medium", "high", "critical"] },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "cancelled"] },
+        "decidedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "riskLevel", "status", "createdAt", "updatedAt"]
+    },
+    "KnowledgeBase": {
+      "title": "Knowledge Base",
+      "description": "Tenant-isolated RAG knowledge collection metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "chunkSize": { "type": "integer" },
+        "chunkOverlap": { "type": "integer" },
+        "classification": { "type": "string", "enum": ["public", "internal", "confidential", "restricted"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "workspaceId", "name", "chunkSize", "chunkOverlap", "classification", "createdAt", "updatedAt"]
+    },
+    "ConversationRecord": {
+      "title": "Conversation Record",
+      "description": "Persisted chatbot conversation metadata and mode selection.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "mode": { "type": "string", "enum": ["auto", "chat", "rag", "single-agent", "multi-agent", "code", "analytics", "powerbi"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "mode", "createdAt", "updatedAt"]
+    },
+    "AuditEvent": {
+      "title": "Audit Event",
+      "description": "Immutable append-only security and operational audit event.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "target": { "type": "string", "maxLength": 200 },
+        "severity": { "type": "string", "enum": ["info", "warning", "high", "critical"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorId", "action", "severity", "createdAt"]
+    },
+    "WorkflowRecord": {
+      "title": "Workflow DAG Record",
+      "description": "Multi-agent orchestration DAG workflow definition owned by a workspace user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "mode": { "type": "string", "enum": ["sequential", "parallel", "conditional"] },
+        "status": { "type": "string", "enum": ["active", "draft"] },
+        "nodeCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "mode", "status", "nodeCount", "createdAt", "updatedAt"]
+    },
+    "MCPServerRecord": {
+      "title": "MCP Server & Connector Record",
+      "description": "Registered MCP server or enterprise protocol connector metadata (no raw secrets stored).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "transport": {
+          "type": "string",
+          "enum": ["streamable-http", "sse", "stdio", "websocket", "rest-api", "graphql", "grpc", "postgresql", "mysql", "mssql", "mongodb", "redis", "ssh-sftp", "s3-blob", "webhook", "slack-teams", "powerbi-rest", "jira-servicenow", "erp-sap"]
+        },
+        "allowlistedHost": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "status": { "type": "string", "enum": ["connected", "needs_credentials", "offline", "disabled"] },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "transport", "allowlistedHost", "status", "enabled", "createdAt", "updatedAt"]
+    },
+    "EmployeeRecord": {
+      "title": "Employee Directory Record",
+      "description": "Enterprise employee directory metadata managed by authorised operators.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "departmentName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "status": { "type": "string", "enum": ["active", "onboarding", "on_leave", "suspended", "offboarded"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "fullName", "email", "departmentName", "status", "createdAt", "updatedAt"]
+    },
+    "EnterpriseCaseRecord": {
+      "title": "Enterprise Case Record",
+      "description": "Business operations, IT, HR, finance, or compliance case tracked with AI triage.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "status": { "type": "string", "enum": ["open", "in_progress", "waiting_for_approval", "resolved", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "category", "priority", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles isolated by userId (owner or Super Administrator only)."
+    },
+    "/agents/{agentId}": {
+      "schema": { "$ref": "#/entities/AgentConfig" },
+      "description": "Custom and configured AI agent definitions owned by workspace users."
+    },
+    "/servers/{serverId}": {
+      "schema": { "$ref": "#/entities/ServerNode" },
+      "description": "Manually registered Virtual OS execution nodes."
+    },
+    "/execution_jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/ExecutionJob" },
+      "description": "Gateway-validated execution job records."
+    },
+    "/approvals/{approvalId}": {
+      "schema": { "$ref": "#/entities/ApprovalRequest" },
+      "description": "Human-in-the-loop approval requests with terminal state locking."
+    },
+    "/knowledge_bases/{kbId}": {
+      "schema": { "$ref": "#/entities/KnowledgeBase" },
+      "description": "Workspace RAG knowledge base definitions."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/ConversationRecord" },
+      "description": "User chatbot conversation records."
+    },
+    "/audit_events/{eventId}": {
+      "schema": { "$ref": "#/entities/AuditEvent" },
+      "description": "Append-only operational audit events."
+    },
+    "/workflows/{wfId}": {
+      "schema": { "$ref": "#/entities/WorkflowRecord" },
+      "description": "Multi-agent workflow DAG definitions owned by verified users."
+    },
+    "/mcp_servers/{mcpId}": {
+      "schema": { "$ref": "#/entities/MCPServerRecord" },
+      "description": "MCP server and enterprise connector registry metadata."
+    },
+    "/employees/{empId}": {
+      "schema": { "$ref": "#/entities/EmployeeRecord" },
+      "description": "Enterprise employee directory records."
+    },
+    "/enterprise_cases/{caseId}": {
+      "schema": { "$ref": "#/entities/EnterpriseCaseRecord" },
+      "description": "Enterprise operational cases and triage records."
+    }
+  }
+}

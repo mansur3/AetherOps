@@ -1,0 +1,422 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isSuperAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'mansurdewan26@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidAgent(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'workspaceId', 'name', 'category', 'modelId', 'status', 'version', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'workspaceId', 'name', 'category', 'description', 'systemInstructions', 'modelId', 'status', 'maxIterations', 'maxExecutionSeconds', 'tokenBudget', 'requiresApprovalForHighRisk', 'version', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.workspaceId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && (!('description' in data) || (data.description is string && data.description.size() <= 600))
+        && (!('systemInstructions' in data) || (data.systemInstructions is string && data.systemInstructions.size() <= 8000))
+        && data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 80
+        && data.status in ['active', 'inactive', 'archived']
+        && data.version is int && data.version >= 1 && data.version <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidServer(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'workspaceId', 'name', 'os', 'host', 'sshPort', 'ramTotalMb', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'workspaceId', 'name', 'os', 'osVersion', 'host', 'sshPort', 'ramTotalMb', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.workspaceId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.os in ['linux', 'windows']
+        && (!('osVersion' in data) || (data.osVersion is string && data.osVersion.size() <= 100))
+        && data.host is string && data.host.size() >= 1 && data.host.size() <= 255
+        && data.sshPort is int && data.sshPort >= 1 && data.sshPort <= 65535
+        && data.ramTotalMb is int && data.ramTotalMb >= 256 && data.ramTotalMb <= 2097152
+        && data.status in ['healthy', 'degraded', 'offline', 'pending_probe']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJob(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'agentId', 'serverId', 'commandSummary', 'riskLevel', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'agentId', 'serverId', 'commandSummary', 'riskLevel', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.agentId)
+        && isValidId(data.serverId)
+        && data.commandSummary is string && data.commandSummary.size() >= 1 && data.commandSummary.size() <= 1000
+        && data.riskLevel in ['low', 'medium', 'high', 'blocked']
+        && data.status in ['queued', 'waiting_for_approval', 'running', 'completed', 'failed', 'cancelled', 'rejected']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidApproval(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'riskLevel', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'jobId', 'title', 'riskLevel', 'status', 'decidedBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && (!('jobId' in data) || (data.jobId is string && data.jobId.size() <= 64))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.riskLevel in ['medium', 'high', 'critical']
+        && data.status in ['pending', 'approved', 'rejected', 'cancelled']
+        && (!('decidedBy' in data) || (data.decidedBy is string && data.decidedBy.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidKnowledgeBase(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'workspaceId', 'name', 'chunkSize', 'chunkOverlap', 'classification', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'workspaceId', 'name', 'description', 'chunkSize', 'chunkOverlap', 'classification', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.workspaceId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && (!('description' in data) || (data.description is string && data.description.size() <= 500))
+        && data.chunkSize is int && data.chunkSize >= 100 && data.chunkSize <= 8000
+        && data.chunkOverlap is int && data.chunkOverlap >= 0 && data.chunkOverlap <= 2000
+        && data.classification in ['public', 'internal', 'confidential', 'restricted']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'mode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'title', 'mode', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.mode in ['auto', 'chat', 'rag', 'single-agent', 'multi-agent', 'code', 'analytics', 'powerbi']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditEvent(data) {
+      return data.keys().hasAll(['id', 'actorId', 'action', 'severity', 'createdAt'])
+        && data.keys().hasOnly(['id', 'actorId', 'action', 'target', 'severity', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.actorId)
+        && data.actorId == request.auth.uid
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 120
+        && (!('target' in data) || (data.target is string && data.target.size() <= 200))
+        && data.severity in ['info', 'warning', 'high', 'critical']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWorkflow(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'mode', 'status', 'nodeCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'mode', 'status', 'nodeCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.mode in ['sequential', 'parallel', 'conditional']
+        && data.status in ['active', 'draft']
+        && data.nodeCount is int && data.nodeCount >= 0 && data.nodeCount <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMcpServer(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'transport', 'allowlistedHost', 'status', 'enabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'transport', 'allowlistedHost', 'status', 'enabled', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.transport in ['streamable-http', 'sse', 'stdio', 'websocket', 'rest-api', 'graphql', 'grpc', 'postgresql', 'mysql', 'mssql', 'mongodb', 'redis', 'ssh-sftp', 's3-blob', 'webhook', 'slack-teams', 'powerbi-rest', 'jira-servicenow', 'erp-sap']
+        && data.allowlistedHost is string && data.allowlistedHost.size() >= 1 && data.allowlistedHost.size() <= 255
+        && data.status in ['connected', 'needs_credentials', 'offline', 'disabled']
+        && data.enabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmployee(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'fullName', 'email', 'departmentName', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'fullName', 'email', 'departmentName', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.departmentName is string && data.departmentName.size() >= 1 && data.departmentName.size() <= 100
+        && data.status in ['active', 'onboarding', 'on_leave', 'suspended', 'offboarded']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEnterpriseCase(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'category', 'priority', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'title', 'category', 'priority', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.priority in ['low', 'medium', 'high', 'critical']
+        && data.status in ['open', 'in_progress', 'waiting_for_approval', 'resolved', 'closed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'workspaceId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'workspaceId', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && data.email is string && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['Super Administrator', 'Organisation Administrator', 'Developer', 'Data Analyst', 'Agent Operator', 'Read-only User']
+        && isValidId(data.workspaceId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (request.auth.uid == userId || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create: if isVerified() && isValidId(userId) && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'Read-only User' || isSuperAdmin());
+      allow update: if isVerified() && isValidId(userId) && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (request.auth.uid == userId && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+      allow delete: if isSuperAdmin();
+    }
+
+    match /agents/{agentId} {
+      allow get: if isVerified() && isValidId(agentId) && (existing().ownerId == request.auth.uid || isSuperAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isSuperAdmin());
+      allow create: if isVerified() && isValidId(agentId) && isValidAgent(incoming())
+        && incoming().id == agentId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(agentId) && isValidAgent(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'description', 'systemInstructions', 'modelId', 'status', 'maxIterations', 'maxExecutionSeconds', 'tokenBudget', 'requiresApprovalForHighRisk', 'version', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(agentId) && (existing().ownerId == request.auth.uid || isSuperAdmin());
+    }
+
+    match /servers/{serverId} {
+      allow get: if isVerified() && isValidId(serverId) && (existing().ownerId == request.auth.uid || isSuperAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isSuperAdmin());
+      allow create: if isVerified() && isValidId(serverId) && isValidServer(incoming())
+        && incoming().id == serverId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(serverId) && isValidServer(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'osVersion', 'status', 'ramTotalMb', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(serverId) && (existing().ownerId == request.auth.uid || isSuperAdmin());
+    }
+
+    match /execution_jobs/{jobId} {
+      allow get: if isVerified() && isValidId(jobId) && (existing().ownerId == request.auth.uid || isSuperAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isSuperAdmin());
+      allow create: if isVerified() && isValidId(jobId) && isValidJob(incoming())
+        && incoming().id == jobId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(jobId) && isValidJob(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && !(existing().status in ['completed', 'failed', 'cancelled', 'rejected'])
+        && (
+          isSuperAdmin() ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isSuperAdmin();
+    }
+
+    match /approvals/{approvalId} {
+      allow get: if isVerified() && isValidId(approvalId) && (existing().ownerId == request.auth.uid || isSuperAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isSuperAdmin());
+      allow create: if isVerified() && isValidId(approvalId) && isValidApproval(incoming())
+        && incoming().id == approvalId
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(approvalId) && isValidApproval(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status == 'pending'
+        && (
+          isSuperAdmin() ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'decidedBy', 'updatedAt']))
+        );
+      allow delete: if isSuperAdmin();
+    }
+
+    match /knowledge_bases/{kbId} {
+      allow get: if isVerified() && isValidId(kbId) && (existing().ownerId == request.auth.uid || isSuperAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isSuperAdmin());
+      allow create: if isVerified() && isValidId(kbId) && isValidKnowledgeBase(incoming())
+        && incoming().id == kbId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(kbId) && isValidKnowledgeBase(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'chunkSize', 'chunkOverlap', 'classification', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(kbId) && (existing().ownerId == request.auth.uid || isSuperAdmin());
+    }
+
+    match /conversations/{conversationId} {
+      allow get: if isVerified() && isValidId(conversationId) && (existing().ownerId == request.auth.uid || isSuperAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isSuperAdmin());
+      allow create: if isVerified() && isValidId(conversationId) && isValidConversation(incoming())
+        && incoming().id == conversationId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(conversationId) && isValidConversation(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'mode', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(conversationId) && (existing().ownerId == request.auth.uid || isSuperAdmin());
+    }
+
+    match /audit_events/{eventId} {
+      allow get: if isVerified() && isValidId(eventId) && (existing().actorId == request.auth.uid || isSuperAdmin());
+      allow list: if isVerified() && (resource.data.actorId == request.auth.uid || isSuperAdmin());
+      allow create: if isVerified() && isValidId(eventId) && isValidAuditEvent(incoming())
+        && incoming().id == eventId
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /workflows/{wfId} {
+      allow get: if isVerified() && isValidId(wfId) && (existing().ownerId == request.auth.uid || isSuperAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isSuperAdmin());
+      allow create: if isVerified() && isValidId(wfId) && isValidWorkflow(incoming())
+        && incoming().id == wfId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(wfId) && isValidWorkflow(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'mode', 'status', 'nodeCount', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(wfId) && (existing().ownerId == request.auth.uid || isSuperAdmin());
+    }
+
+    match /mcp_servers/{mcpId} {
+      allow get: if isVerified() && isValidId(mcpId) && (existing().ownerId == request.auth.uid || isSuperAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isSuperAdmin());
+      allow create: if isVerified() && isValidId(mcpId) && isValidMcpServer(incoming())
+        && incoming().id == mcpId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(mcpId) && isValidMcpServer(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'transport', 'allowlistedHost', 'status', 'enabled', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(mcpId) && (existing().ownerId == request.auth.uid || isSuperAdmin());
+    }
+
+    match /employees/{empId} {
+      allow get: if isVerified() && isValidId(empId) && (existing().ownerId == request.auth.uid || isSuperAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isSuperAdmin());
+      allow create: if isVerified() && isValidId(empId) && isValidEmployee(incoming())
+        && incoming().id == empId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(empId) && isValidEmployee(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'email', 'departmentName', 'status', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(empId) && (existing().ownerId == request.auth.uid || isSuperAdmin());
+    }
+
+    match /enterprise_cases/{caseId} {
+      allow get: if isVerified() && isValidId(caseId) && (existing().ownerId == request.auth.uid || isSuperAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isSuperAdmin());
+      allow create: if isVerified() && isValidId(caseId) && isValidEnterpriseCase(incoming())
+        && incoming().id == caseId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(caseId) && isValidEnterpriseCase(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'priority', 'status', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(caseId) && (existing().ownerId == request.auth.uid || isSuperAdmin());
+    }
+  }
+}

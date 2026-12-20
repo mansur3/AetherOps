@@ -1,0 +1,6 @@
+{
+  "name": "AetherOps",
+  "description": "Autonomous Multi-Agent AI Operating Platform with RAG knowledge retrieval, sandboxed Virtual OS execution, streaming chatbot orchestration, data analytics, and Power BI integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
